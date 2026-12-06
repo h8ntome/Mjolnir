@@ -72,6 +72,8 @@ const placeholders: Partial<Record<ModelProvider, string>> = {
 
 const depth = { list: 0, setup: 1, done: 2 } as const;
 
+const checkWaitMs = 20_000;
+
 type View = keyof typeof depth;
 
 function signsIn(provider: ModelProvider): provider is SignInProvider {
@@ -116,6 +118,18 @@ function useConnect() {
   const ready = modelReady(data) && selected?.id === shown?.id;
   const recommendation = shown?.status === 'connected' ? recommended(shown) : undefined;
   const signingIn = !!flow.signIn || flow.pending;
+  const current = selected && selected.id === shown?.id;
+  const issue = current ? data?.selectionIssue : undefined;
+  const alternative = issue ? data?.selectionAlternative : undefined;
+  const choice = data?.selection ? `${data.selection.connectionId}:${data.selection.modelId}` : '';
+  const verifying = Boolean(current && data?.selectionChecking);
+  const [waited, setWaited] = useState('');
+
+  useEffect(() => {
+    if (!verifying) return;
+    const timer = setTimeout(() => setWaited(choice), checkWaitMs);
+    return () => clearTimeout(timer);
+  }, [verifying, choice]);
 
   useEffect(() => {
     if (!shown || !recommendation || ready || models.busy || models.error || signingIn || checking)
@@ -185,6 +199,9 @@ function useConnect() {
     ready,
     recommendation,
     signingIn,
+    issue,
+    alternative,
+    verifying: verifying && waited !== choice,
     locked: models.busy || checking || flow.pending,
     checking,
     keyError,
@@ -500,9 +517,38 @@ function Setup({ c, provider }: { c: Connect; provider: ModelProvider }) {
   return <KeyForm c={c} provider={provider} autoFocus />;
 }
 
+function Alternative({ c, source }: { c: Connect; source: ModelConnection }) {
+  const model = source.models.find((item) => item.id === c.alternative?.modelId);
+  if (!c.alternative || !model) return null;
+  const alternative = c.alternative;
+  return (
+    <div className="ob-brain-alternative" data-analytics-private>
+      <p className="ob-brain-note">
+        {model.name} answered with this key.
+        {source.provider === 'google' && (
+          <>
+            {' '}
+            If your project uses Google’s free tier,{' '}
+            <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">
+              different data-use terms
+            </a>{' '}
+            apply.
+          </>
+        )}
+      </p>
+      <Button
+        disabled={c.locked}
+        onClick={() => void c.models.change('/api/models/selection', 'PUT', alternative)}
+      >
+        Use {model.name}
+      </Button>
+    </div>
+  );
+}
+
 function Connected({ c, onReconnect }: { c: Connect; onReconnect: () => void }) {
   const source = c.shown!;
-  const issue = c.data?.selection?.connectionId === source.id ? c.data.selectionIssue : undefined;
+  const issue = c.issue;
   const saved = modelProviderInfo[source.provider]?.catalog === 'bundled';
   const choosing =
     source.status === 'connected' &&
@@ -529,11 +575,13 @@ function Connected({ c, onReconnect }: { c: Connect; onReconnect: () => void }) 
                 ? 'Choose the model I should use.'
                 : missing
                   ? 'No supported models are available for this account.'
-                  : issue
-                    ? 'Choose another model or continue with this one.'
-                    : saved
-                      ? 'I’ll check the connection in the background. You can continue.'
-                      : 'I’ll use this model for every reply. You can change it any time.'}
+                  : c.verifying
+                    ? 'Checking that this model answers…'
+                    : issue
+                      ? 'Choose another model or continue with this one.'
+                      : c.data?.selectionChecking
+                        ? 'I’ll finish checking in the background. You can continue.'
+                        : 'I’ll use this model for every reply. You can change it any time.'}
           </p>
         </div>
       </div>
@@ -587,6 +635,7 @@ function Connected({ c, onReconnect }: { c: Connect; onReconnect: () => void }) 
           </>
         );
       })()}
+      <Alternative c={c} source={source} />
       <button type="button" className="ob-link ob-brain-another" onClick={c.addAnother}>
         Use a different provider
       </button>
@@ -846,7 +895,8 @@ export function Brain({ arrived, onNext, onBack }: StepProps) {
         backLabel={keepCurrent ? 'Keep current' : 'Back'}
         busy={c.locked}
         onNext={onNext}
-        nextDisabled={!c.ready || c.models.busy || c.checking || c.signingIn}
+        nextLabel={view === 'done' && c.issue ? 'Continue anyway' : undefined}
+        nextDisabled={!c.ready || c.models.busy || c.checking || c.signingIn || c.verifying}
       />
     </section>
   );

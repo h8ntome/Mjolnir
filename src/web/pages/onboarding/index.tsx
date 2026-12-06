@@ -230,11 +230,12 @@ export function Onboarding({
         if (!current) return;
         const latest = pageDataCache.getSnapshot<ModelsResponse>('/api/models');
         const ready = !latest.error && modelReady(latest.data) && !latest.data?.selectionIssue;
+        const settled = ready && !latest.data?.selectionChecking;
         initialModelsChecked.current = true;
-        setSkipModelStep(ready);
+        setSkipModelStep(settled);
         if (!ready && index > onboardingSteps.indexOf('brain'))
           setPosition({ step: 'brain', arrived: 'forward' });
-        if (ready)
+        if (settled)
           setPosition((position) =>
             position.step === 'brain' ? { step: 'notifications', arrived: 'forward' } : position,
           );

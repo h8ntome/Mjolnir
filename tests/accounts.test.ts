@@ -4182,6 +4182,9 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
 
       checks[1]!.reject(new Error(`HTTP 503: Synthetic service unavailable. ${key}`));
       await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(owner.current.checking, true);
+      checks[2]!.reject(new Error('Synthetic small model failure.'));
+      await new Promise((resolve) => setImmediate(resolve));
       assert.equal(owner.current.checking, false);
       assert.match(owner.current.issue!.reason, /HTTP 503: Synthetic service unavailable/);
       assert.doesNotMatch(owner.current.issue!.reason, /fixture-background-model-key/);
@@ -4262,6 +4265,102 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
       assert.match(owner.current.issue!.reason, /Synthetic insufficient_quota/);
     },
   );
+
+  test('a failed setup check offers the connection’s small model only when it answers', async (t) => {
+    const f = await fixture(t);
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+    const cases = [
+      {
+        provider: 'google',
+        key: 'AIzaFixtureSetupCheckGoogleKey',
+        selected: 'gemini-4-argon',
+        small: 'gemini-3.8-flash',
+        error: Object.assign(
+          new Error(
+            'HTTP 429: Synthetic RESOURCE_EXHAUSTED. Quota exceeded for metric: generate_content_free_tier_requests, limit: 0',
+          ),
+          { providerStatus: 429, providerRetryable: false },
+        ),
+        answers: true,
+      },
+      {
+        provider: 'openrouter',
+        key: 'sk-or-fixture-setup-check-key',
+        selected: 'openai/gpt-6.1-sol',
+        small: 'openai/gpt-6-luna',
+        error: Object.assign(new Error('HTTP 402: Synthetic insufficient credits.'), {
+          providerStatus: 402,
+        }),
+        answers: false,
+      },
+      {
+        provider: 'anthropic',
+        key: 'sk-ant-fixture-setup-check-key',
+        selected: 'claude-opus-5-5',
+        small: 'claude-haiku-5-5',
+        error: Object.assign(new Error('HTTP 400: Synthetic credit balance is too low.'), {
+          providerStatus: 400,
+        }),
+        answers: false,
+      },
+    ] as const;
+    for (const item of cases) {
+      const definitions = await f.backend.catalog(item.provider, 'api_key');
+      const owner = await f.create(`fixture-setup-check-${item.provider}`, {
+        ...f.backend,
+        catalog: async () => definitions,
+        connectKey: async (_provider, credential) => ({ credential, models: definitions }),
+      });
+      const checks: {
+        model?: import('../src/shared/models.ts').ModelSelection;
+        resolve(): void;
+        reject(error: Error): void;
+      }[] = [];
+      await owner.setSelectionCheck(
+        (model) => new Promise<void>((resolve, reject) => checks.push({ model, resolve, reject })),
+      );
+      const connectionId = await owner.addKey(item.provider, item.key);
+      assert.equal(owner.view().selection?.modelId, item.selected);
+      assert.equal(owner.view().selectionChecking, true);
+      assert.equal(checks.length, 1);
+      assert.equal(checks[0]!.model, undefined);
+
+      checks[0]!.reject(item.error);
+      await settle();
+      assert.equal(checks.length, 2, item.provider);
+      assert.equal(checks[1]!.model?.connectionId, connectionId);
+      assert.equal(checks[1]!.model?.modelId, item.small);
+      assert.equal(owner.view().selectionChecking, true);
+      assert.equal(owner.view().selectionAlternative, undefined);
+
+      if (item.answers) checks[1]!.resolve();
+      else checks[1]!.reject(new Error(item.error.message));
+      await settle();
+      const view = owner.view();
+      assert.equal(view.selectionChecking, undefined);
+      assert.ok(view.selectionIssue?.reason.includes(item.error.message), item.provider);
+      assert.deepEqual(view.selectionAlternative, item.answers ? checks[1]!.model : undefined);
+
+      await owner.select(view.selection!);
+      checks.at(-1)!.reject(
+        Object.assign(new Error('HTTP 429: Synthetic model is at capacity.'), {
+          providerStatus: 429,
+          providerRetryable: true,
+        }),
+      );
+      await settle();
+      assert.equal(checks.length, 3);
+      assert.equal(owner.view().selectionIssue, undefined);
+      assert.equal(owner.view().selectionAlternative, undefined);
+
+      const small = definitions.find((model) => model.choice.id === item.small)!;
+      await owner.select({ connectionId, modelId: item.small, effort: small.choice.efforts[0]! });
+      checks.at(-1)!.reject(new Error(item.error.message));
+      await settle();
+      assert.equal(checks.length, 4);
+      assert.equal(owner.view().selectionAlternative, undefined);
+    }
+  });
 
   test('OpenAI connections keep their regions through selection, refresh and restart', async (t) => {
     const f = await fixture(t);

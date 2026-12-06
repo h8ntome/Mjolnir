@@ -432,8 +432,8 @@ export function createDefaultAdapters(
     get provider() {
       return models.current.provider;
     },
-    resolve: async () => {
-      const access = await models.resolve();
+    resolve: async (choice) => {
+      const access = await models.resolve(false, choice);
       return {
         ...access,
         effort: checkEffort(access.definition.choice.efforts),
@@ -867,12 +867,13 @@ async function initializeApplication(
   const onboardingCurator = adapters.onboardingCurator
     ? ledger.curator(adapters.onboardingCurator)
     : curator;
-  void adapters.models?.setSelectionCheck(() =>
+  void adapters.models?.setSelectionCheck((model) =>
     onboardingCurator.curate({
       task: 'check',
       instructions: 'Return only {"ok":true}.',
       input: {},
       automatic: false,
+      ...(model ? { model } : {}),
     }),
   );
   const decisions = adapters.decisions && ledger.decisions(adapters.decisions);

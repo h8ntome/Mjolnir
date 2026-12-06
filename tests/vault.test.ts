@@ -2385,7 +2385,7 @@ modelFailure='Synthetic provider rejected the selected model request.';
 await changed();
 await waitForModel(()=>document.querySelector('.ob-brain-connected details')?.textContent.includes(modelFailure));
 assert.ok(document.querySelector('.ob-brain-connected [role="alert"]'));
-assert.equal(button('Continue').disabled,false);
+assert.equal(button('Continue anyway').disabled,false);
 await act(async()=>root.unmount());
 assert.equal(stream.closed,true);
 const beforeClosed=modelReads;
