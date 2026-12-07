@@ -10117,8 +10117,7 @@ describe('first-run setup', () => {
   function fixture(state: { claimed: boolean; used: boolean }) {
     const pool = {
       async query(sql: string) {
-        if (sql.startsWith('SELECT NOT'))
-          return { rows: [{ available: !state.claimed && !state.used }] };
+        if (sql.startsWith('SELECT NOT')) return { rows: [{ available: !state.claimed }] };
         if (state.claimed) return { rowCount: 0, rows: [] };
         state.claimed = true;
         return { rowCount: 1, rows: [] };
@@ -10155,13 +10154,14 @@ describe('first-run setup', () => {
     assert.deepEqual(after.json(), { available: false });
   });
 
-  test('an instance with conversations refuses setup', async (t) => {
+  test('existing conversations do not block setup until the instance is claimed', async (t) => {
     const app = fixture({ claimed: false, used: true });
     t.after(() => app.close());
     const status = await app.inject({ method: 'GET', url: '/api/first-run' });
-    assert.deepEqual(status.json(), { available: false });
+    assert.deepEqual(status.json(), { available: true });
     const claim = await app.inject({ method: 'POST', url: '/api/first-run', payload: {} });
-    assert.equal(claim.statusCode, 409);
-    assert.equal(claim.headers['set-cookie'], undefined);
+    assert.equal(claim.statusCode, 204);
+    const after = await app.inject({ method: 'GET', url: '/api/first-run' });
+    assert.deepEqual(after.json(), { available: false });
   });
 });

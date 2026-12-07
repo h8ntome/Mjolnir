@@ -19,7 +19,7 @@ export function registerFirstRun(
   async function available() {
     try {
       const result = await pool.query<{ available: boolean }>(
-        `SELECT NOT (EXISTS(SELECT 1 FROM account_settings WHERE owner_id=$1) OR EXISTS(SELECT 1 FROM threads WHERE owner_id=$1)) AS available`,
+        `SELECT NOT EXISTS(SELECT 1 FROM account_settings WHERE owner_id=$1) AS available`,
         [ownerId],
       );
       return result.rows[0]?.available === true;
