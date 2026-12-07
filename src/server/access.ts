@@ -133,6 +133,7 @@ export function registerLocalAccess(
       (!desktop &&
         ((request.method === 'POST' && path === '/api/access') ||
           (request.method === 'GET' && path === '/api/privacy') ||
+          (request.method === 'GET' && path === '/api/health') ||
           (path === '/api/first-run' && ['GET', 'POST'].includes(request.method))));
     if (
       !open &&
