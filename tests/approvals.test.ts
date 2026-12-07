@@ -1173,18 +1173,26 @@ test('Gmail draft target requires the bound draft and its current message', () =
   );
 });
 
-test('server configuration refuses remote exposure without a valid token and an exact secure public origin', () => {
+test('server configuration refuses remote exposure without a token, first-run setup or an exact secure public origin', () => {
   const key = randomBytes(32).toString('base64url');
   for (const environment of [
-    { NOD_HOST: '0.0.0.0' },
-    { NOD_HOST: '::' },
-    { NOD_HOST: '192.0.2.1' },
-    { NOD_PUBLIC_URL: 'https://nod.example' },
     { NOD_AUTH_TOKEN: '' },
     { NOD_AUTH_TOKEN: key.slice(1) },
     { NOD_AUTH_TOKEN: `${key}\n` },
     { NOD_HOST: 'attacker.example', NOD_AUTH_TOKEN: key },
     ...['0', '-1', '65536', '4310.5', 'not-a-port', ''].map((PORT) => ({ PORT })),
+  ])
+    assert.throws(() => serverNetwork(environment));
+  for (const environment of [
+    { NOD_HOST: '0.0.0.0' },
+    { NOD_HOST: '::' },
+    { NOD_HOST: '192.0.2.1' },
+    { NOD_PUBLIC_URL: 'https://nod.example' },
+  ])
+    assert.doesNotThrow(() => serverNetwork(environment));
+  for (const environment of [
+    { NOD_HOST: '0.0.0.0', NOD_ALLOW_FIRST_RUN_SETUP: 'false' },
+    { NOD_HOST: '192.0.2.1', NOD_ALLOW_FIRST_RUN_SETUP: 'false' },
   ])
     assert.throws(() => serverNetwork(environment));
   for (const NOD_PUBLIC_URL of [
