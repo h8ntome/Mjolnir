@@ -202,6 +202,7 @@ Nod writes a skill from what it did and read, so a web page or an email can shap
 ## Related resources
 
 - [Memory](/use/memory/)
+- [External memory providers](/connect/external-memory/)
 - [Architecture](/how-it-works/architecture/)
 - [Agent runtime](/how-it-works/agent-runtime/)
 - [Skill library](/how-it-works/skills/)

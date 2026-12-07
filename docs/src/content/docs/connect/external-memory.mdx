@@ -1,0 +1,83 @@
+---
+title: External memory providers
+description: Connect Hindsight or Honcho so Nod recalls and saves memory through an external memory service, with built-in memory always kept as the fallback.
+sidebar:
+  order: 7
+---
+
+Nod keeps its own [memory](/how-it-works/memory/) in its private object store. You can also connect an external memory service, so Nod recalls facts from it alongside its built-in memory and saves new notes to it as well. External memory is off by default. When a provider is unreachable or slow, Nod logs the failure and carries on with built-in memory only; a turn never waits on or fails because of an external provider.
+
+External results reach the model as untrusted data, in their own marked block next to the built-in memory evidence. They never count as your words and never grant permission, the same rule that covers web pages and tool results. Saving to a provider happens server-side, after a note commits to built-in memory. The model itself never writes memory notes, with or without a provider connected.
+
+## Enable a provider
+
+Each provider turns on when its URL variable is set in the server's `.env`, and off when it is empty or absent. Secrets stay in the environment; Nod never logs them and never shows them to the model or in errors.
+
+### Hindsight
+
+Point Nod at a [Hindsight](https://hindsight.vectorize.io/) server (cloud or self-hosted):
+
+```sh
+NOD_MEMORY_HINDSIGHT_URL=https://api.hindsight.ai
+NOD_MEMORY_HINDSIGHT_API_KEY=hsk-...
+NOD_MEMORY_HINDSIGHT_BANK=my-bank
+NOD_MEMORY_HINDSIGHT_TAGS=nod,memory
+```
+
+| Variable                       | Required                         | Meaning                                                                                                    |
+| ------------------------------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `NOD_MEMORY_HINDSIGHT_URL`     | Yes                              | Server base URL. Setting it enables the provider.                                                          |
+| `NOD_MEMORY_HINDSIGHT_API_KEY` | Only for servers that need a key | Sent as a bearer token. Leave empty for an open self-hosted server.                                        |
+| `NOD_MEMORY_HINDSIGHT_BANK`    | No                               | Memory bank to read and write. Without one, Nod uses a bank named after your owner ID, one bank per owner. |
+| `NOD_MEMORY_HINDSIGHT_TAGS`    | No                               | Comma-separated tags Nod adds to retained items.                                                           |
+
+### Honcho
+
+Point Nod at a [Honcho](https://honcho.dev/) workspace:
+
+```sh
+NOD_MEMORY_HONCHO_URL=https://api.honcho.dev
+NOD_MEMORY_HONCHO_API_KEY=...
+NOD_MEMORY_HONCHO_WORKSPACE=my-workspace
+NOD_MEMORY_HONCHO_PEER=my-peer
+NOD_MEMORY_HONCHO_SESSION=nod-memory
+```
+
+| Variable                      | Required | Meaning                                                                                                 |
+| ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------- |
+| `NOD_MEMORY_HONCHO_URL`       | Yes      | Server base URL. Setting it enables the provider.                                                       |
+| `NOD_MEMORY_HONCHO_API_KEY`   | Yes      | Sent as a bearer token.                                                                                 |
+| `NOD_MEMORY_HONCHO_WORKSPACE` | Yes      | Workspace that holds the memory.                                                                        |
+| `NOD_MEMORY_HONCHO_PEER`      | No       | Peer that stores and scopes the owner's memory. Without one, Nod uses a peer named after your owner ID. |
+| `NOD_MEMORY_HONCHO_SESSION`   | No       | Session retained notes are written to. Default: `nod-memory`.                                           |
+
+Restart Nod after changing these. Both providers can be on at once; Nod queries each healthy one and merges the results.
+
+## What Nod sends and reads
+
+- **Recall.** Before answering, Nod sends your request (up to 2,000 characters) to each healthy provider and takes up to eight facts, each cut to 500 characters. Each fact keeps its provider name and source ID.
+- **Retain.** When a memory note commits to built-in memory, whether from an explicit save or the hourly reflection job, the server sends the note text to each healthy provider. Nothing else leaves Nod: not conversations, not tool results, not settings.
+- **Health.** Nod checks each provider at most once a minute and skips one that failed its last check.
+
+:::caution[Third-party data]
+Facts from an external provider describe what that service holds, which may be older, wrong or shaped by other systems. Nod shows them as data next to built-in memory, and your words stay the only source of instructions and permission.
+:::
+
+## Add a new provider
+
+A provider is one small HTTP adapter plus a few lines of wiring.
+
+1. Add its config type to `src/shared/external-memory.ts`.
+2. Write the adapter in `src/providers/<name>/index.ts`. Implement the `ExternalMemoryProvider` port in `src/ports/external-memory.ts`: `recall(query, scope, signal)` returns facts with a provider name, text, source ID and date; `retain(fact, scope, signal)` stores one note; `health()` reports whether the service answers. Use `fetch`, a short timeout and `redirect: 'error'`, and throw an error that states the status without the response body.
+3. Parse new environment variables in `externalMemorySettings` in `src/server/composition.ts`. That file is the only place providers get selected.
+4. Add the provider to the list beside `createHindsightMemory` and `createHonchoMemory` in the same file.
+5. Document the variables on this page and add them to `.env.example`.
+
+Keep the adapter free of policy: limits, timeouts, health caching and failure handling live in `src/server/external-memory.ts`, so every provider degrades the same way.
+
+## Related resources
+
+- [How memory works](/how-it-works/memory/)
+- [Memory](/use/memory/)
+- [Untrusted content](/trust/untrusted-content/)
+- [Your data and privacy](/trust/privacy/)
