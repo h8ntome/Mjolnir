@@ -8,6 +8,7 @@ import { applyOps, type Rejection } from './memory-ops.ts';
 import { localTimestamp } from '../shared/date-locale.ts';
 import { indexLayout, unsafe } from './memory-tree.ts';
 import { withdrawnSql } from './turn-chain.ts';
+import type { ExternalMemory } from './external-memory.ts';
 import type { MemoryService } from './memory.ts';
 import type { WorkConsumers } from './work-admission.ts';
 import type { CaptureAnalytics } from './analytics.ts';
@@ -81,6 +82,7 @@ export function createMemoryLearning(options: {
   memory: MemoryService;
   curator: MemoryCurator;
   analytics?: CaptureAnalytics;
+  externalMemory?: ExternalMemory;
 }) {
   const report = (
     changes: ReturnType<typeof applyOps>['applied'],
@@ -91,6 +93,12 @@ export function createMemoryLearning(options: {
         event: 'memory_changed',
         properties: { kind: 'note', operation, actor },
       });
+    const saved = changes.filter(({ operation }) => operation === 'save');
+    if (saved.length)
+      options.externalMemory?.retain(
+        saved.map(({ text }) => ({ text, at: new Date().toISOString() })),
+        { ownerId: options.ownerId },
+      );
   };
 
   async function ask(instructions: string, input: object) {

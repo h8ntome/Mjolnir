@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import type { MemoryCurator } from '../ports/memory-curator.ts';
 import type { RuntimeContext } from '../ports/agent.ts';
 import type { MemoryBrief } from '../ports/memory-recall.ts';
+import type { ExternalMemory } from './external-memory.ts';
 import type { MemoryService } from './memory.ts';
 import { createHistorySearch } from './history.ts';
 import { unsafe } from './memory-tree.ts';
@@ -33,6 +34,7 @@ export function createMemoryRecall(options: {
   ownerId: string;
   memory: MemoryService;
   curator: MemoryCurator;
+  external?: ExternalMemory;
 }) {
   const search = createHistorySearch({
     pool: options.pool,
@@ -77,6 +79,7 @@ export function createMemoryRecall(options: {
       (context.background && !context.taskContext)
     )
       return;
+    const external = options.external?.recall(context.prompt, { ownerId: options.ownerId }, signal);
     const view = await options.memory.view();
     const today = new Date().toISOString().slice(0, 10);
     const notes = view.notes.filter(
@@ -91,7 +94,19 @@ export function createMemoryRecall(options: {
         delete bounded.audioCaption;
         return bounded;
       });
-    if (!notes.length && !recent.length && !context.relatedConversation?.length) return;
+    if (!notes.length && !recent.length && !context.relatedConversation?.length) {
+      const externalFacts = (await external) ?? [];
+      return externalFacts.length
+        ? {
+            mode: 'recall' as const,
+            facts: [],
+            messages: [],
+            searches: [],
+            truncated: false,
+            external: externalFacts,
+          }
+        : undefined;
+    }
     const planDeadline = AbortSignal.timeout(1_000);
     const parsed = planSchema.safeParse(
       options.curator.configured && canContinue()
@@ -116,7 +131,19 @@ export function createMemoryRecall(options: {
           paths: (await options.memory.find({ query: context.prompt })).map((note) => note.path),
           queries: [],
         };
-    if (plan.mode === 'none') return;
+    if (plan.mode === 'none') {
+      const externalFacts = (await external) ?? [];
+      return externalFacts.length
+        ? {
+            mode: 'recall' as const,
+            facts: [],
+            messages: [],
+            searches: [],
+            truncated: false,
+            external: externalFacts,
+          }
+        : undefined;
+    }
     const selected = new Set(plan.paths.slice(0, plan.mode === 'aggregate' ? 100 : 12));
     const noteByPath = new Map(notes.map((note) => [note.path, note]));
     let facts = [...selected]
@@ -195,7 +222,8 @@ export function createMemoryRecall(options: {
       facts = [...paths].flatMap((path) => noteByPath.get(path) ?? []);
       candidates = [...ids].flatMap((id) => messageById.get(id) ?? []);
     }
-    if (!facts.length && !candidates.length) return;
+    const externalFacts = (await external) ?? [];
+    if (!facts.length && !candidates.length && !externalFacts.length) return;
     signal.throwIfAborted();
     return {
       mode: plan.mode,
@@ -203,6 +231,7 @@ export function createMemoryRecall(options: {
       messages: candidates,
       searches,
       truncated: truncated || searches.length < queries.length,
+      ...(externalFacts.length ? { external: externalFacts } : {}),
     };
   }
 

@@ -377,6 +377,14 @@ function requestParts(
           ),
         }
       : {}),
+    ...(context.memoryBrief?.external?.length
+      ? {
+          externalMemoryForThisRequest: untrustedBlock(
+            'external memory services',
+            JSON.stringify(context.memoryBrief.external),
+          ),
+        }
+      : {}),
     recentConversation,
     ...(context.relatedConversation?.length
       ? {
@@ -419,6 +427,7 @@ function requestParts(
           'confirmedActions',
           'connectedApps',
           'memoryForThisRequest',
+          'externalMemoryForThisRequest',
           'conversationLanguage',
           'recentConversation',
           'relatedConversation',

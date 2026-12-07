@@ -1,4 +1,10 @@
 import type { MemoryNote } from '../shared/memory.ts';
+import type { ExternalMemoryFact } from './external-memory.ts';
+
+export interface ExternalMemoryRecall {
+  provider: string;
+  facts: ExternalMemoryFact[];
+}
 
 export interface MemoryBrief {
   mode: 'personalize' | 'recall' | 'aggregate';
@@ -17,4 +23,5 @@ export interface MemoryBrief {
     nextCursor: string | null;
   }>;
   truncated?: boolean;
+  external?: ExternalMemoryRecall[];
 }

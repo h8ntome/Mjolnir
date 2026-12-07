@@ -2436,3 +2436,254 @@ test('updates email keeps fixed answers scoped to each submission across route i
   assert.equal((await signup(personalBusiness)).statusCode, 200);
   assert.deepEqual(sent[2], personalBusiness);
 });
+
+test('external memory providers stay disabled by default and recall injection is owner-scoped', async () => {
+  const { createExternalMemory, externalMemorySettings } =
+    await import('../src/server/external-memory.ts');
+  assert.deepEqual(externalMemorySettings({}), {});
+  assert.deepEqual(externalMemorySettings({ NOD_MEMORY_HINDSIGHT_URL: '  ' }), {});
+  assert.deepEqual(externalMemorySettings({ NOD_MEMORY_HONCHO_URL: 'https://honcho.test' }), {});
+  assert.deepEqual(
+    externalMemorySettings({
+      NOD_MEMORY_HINDSIGHT_URL: 'https://hindsight.test',
+      NOD_MEMORY_HINDSIGHT_API_KEY: 'synthetic-hindsight-key',
+      NOD_MEMORY_HINDSIGHT_TAGS: 'nod, memory',
+      NOD_MEMORY_HONCHO_URL: 'https://honcho.test',
+      NOD_MEMORY_HONCHO_API_KEY: 'synthetic-honcho-key',
+      NOD_MEMORY_HONCHO_WORKSPACE: 'synthetic-workspace',
+    }),
+    {
+      hindsight: {
+        url: 'https://hindsight.test',
+        apiKey: 'synthetic-hindsight-key',
+        tags: ['nod', 'memory'],
+      },
+      honcho: {
+        url: 'https://honcho.test',
+        apiKey: 'synthetic-honcho-key',
+        workspace: 'synthetic-workspace',
+        session: 'nod-memory',
+      },
+    },
+  );
+
+  const scopes: string[] = [];
+  const healthy = {
+    name: 'fake',
+    async recall(_query: string, scope: { ownerId: string }) {
+      scopes.push(scope.ownerId);
+      return [{ provider: 'fake', text: 'Synthetic external fact.', source: 'fake:1', at: null }];
+    },
+    async retain() {},
+    async health() {
+      return true;
+    },
+  };
+  const external = createExternalMemory([healthy]);
+  assert.deepEqual(await external.recall('Where do I live?', { ownerId: 'owner-a' }), [
+    {
+      provider: 'fake',
+      facts: [{ provider: 'fake', text: 'Synthetic external fact.', source: 'fake:1', at: null }],
+    },
+  ]);
+  assert.deepEqual(scopes, ['owner-a']);
+
+  const broken = {
+    name: 'broken',
+    async recall() {
+      throw new Error('Synthetic provider outage.');
+    },
+    async retain() {
+      throw new Error('Synthetic provider outage.');
+    },
+    async health() {
+      throw new Error('Synthetic provider outage.');
+    },
+  };
+  const degraded = createExternalMemory([broken]);
+  assert.deepEqual(await degraded.recall('query', { ownerId: 'owner-a' }), []);
+  degraded.retain([{ text: 'Synthetic external fact.', at: null }], { ownerId: 'owner-a' });
+  await delay(50);
+
+  const recallContext = {
+    prompt: 'Where do I live?',
+    history: [],
+    signal: new AbortController().signal,
+  };
+  const { createMemoryRecall } = await import('../src/server/memory-recall.ts');
+  const recallOptions = {
+    pool: { query: async () => ({ rows: [] }) },
+    ownerId: 'owner-a',
+    memory: { view: async () => ({ notes: [] }) },
+    curator: { configured: false },
+  } as unknown as Parameters<typeof createMemoryRecall>[0];
+  assert.equal(
+    (await createMemoryRecall(recallOptions).prepare(recallContext as never))?.external,
+    undefined,
+  );
+  const brief = await createMemoryRecall({
+    ...recallOptions,
+    external,
+  }).prepare(recallContext as never);
+  assert.deepEqual(brief?.external, [
+    {
+      provider: 'fake',
+      facts: [{ provider: 'fake', text: 'Synthetic external fact.', source: 'fake:1', at: null }],
+    },
+  ]);
+  assert.deepEqual(scopes, ['owner-a', 'owner-a']);
+});
+
+test('external memory adapters speak the documented Hindsight and Honcho HTTP APIs', async () => {
+  const { createServer } = await import('node:http');
+  type Recorded = { url: string; method: string; authorization: string | undefined; body: string };
+  const withFakeServer = async (
+    respond: (request: Recorded) => { status?: number; body: unknown },
+    run: (url: string, requests: Recorded[]) => Promise<void>,
+  ) => {
+    const requests: Recorded[] = [];
+    const server = createServer((request, response) => {
+      let body = '';
+      request.on('data', (chunk) => {
+        body += chunk;
+      });
+      request.on('end', () => {
+        const recorded: Recorded = {
+          url: request.url ?? '',
+          method: request.method ?? '',
+          authorization: request.headers.authorization,
+          body,
+        };
+        requests.push(recorded);
+        const { status = 200, body: payload } = respond(recorded);
+        response.writeHead(status, { 'content-type': 'application/json' });
+        response.end(JSON.stringify(payload));
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as { port: number };
+    try {
+      await run(`http://127.0.0.1:${port}`, requests);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  };
+
+  const { createHindsightMemory } = await import('../src/providers/hindsight/index.ts');
+  await withFakeServer(
+    ({ url }) =>
+      url.endsWith('/memories/recall')
+        ? {
+            body: {
+              results: [
+                {
+                  id: 'mem_1',
+                  text: 'Lives in Berlin.',
+                  mentioned_at: '2025-01-02T00:00:00Z',
+                },
+              ],
+            },
+          }
+        : { body: { success: true } },
+    async (url, requests) => {
+      const provider = createHindsightMemory({ url, apiKey: 'synthetic-key', tags: ['nod'] });
+      assert.deepEqual(await provider.recall('Where do I live?', { ownerId: 'Owner-A' }), [
+        {
+          provider: 'hindsight',
+          text: 'Lives in Berlin.',
+          source: 'hindsight:mem_1',
+          at: '2025-01-02T00:00:00Z',
+        },
+      ]);
+      assert.equal(requests[0].method, 'POST');
+      assert.equal(requests[0].url, '/v1/default/banks/nod-owner-a/memories/recall');
+      assert.equal(requests[0].authorization, 'Bearer synthetic-key');
+      assert.deepEqual(JSON.parse(requests[0].body), { query: 'Where do I live?' });
+      await provider.retain(
+        { text: 'Lives in Berlin.', at: '2025-01-02T00:00:00Z' },
+        { ownerId: 'Owner-A' },
+      );
+      assert.equal(requests[1].url, '/v1/default/banks/nod-owner-a/memories');
+      assert.deepEqual(JSON.parse(requests[1].body), {
+        items: [
+          {
+            content: 'Lives in Berlin.',
+            context: 'nod memory note',
+            timestamp: '2025-01-02T00:00:00Z',
+            tags: ['nod'],
+          },
+        ],
+      });
+      assert.equal(await provider.health(), true);
+      assert.equal(requests[2].method, 'GET');
+      assert.equal(requests[2].url, '/v1/default/banks');
+    },
+  );
+  await withFakeServer(
+    () => ({ status: 500, body: { detail: 'Synthetic outage.' } }),
+    async (url) => {
+      const provider = createHindsightMemory({ url, tags: [] });
+      assert.equal(await provider.health(), false);
+      await assert.rejects(() => provider.recall('query', { ownerId: 'owner-a' }), /status 500/);
+    },
+  );
+
+  const { createHonchoMemory } = await import('../src/providers/honcho/index.ts');
+  await withFakeServer(
+    ({ url }) =>
+      url.endsWith('/search')
+        ? {
+            body: [
+              {
+                id: 'msg_1',
+                content: 'Lives in Berlin.',
+                created_at: '2025-01-02T00:00:00Z',
+              },
+            ],
+          }
+        : { body: [{ id: 'msg_2' }] },
+    async (url, requests) => {
+      const provider = createHonchoMemory({
+        url,
+        apiKey: 'synthetic-key',
+        workspace: 'synthetic-workspace',
+        session: 'nod-memory',
+      });
+      assert.deepEqual(await provider.recall('Where do I live?', { ownerId: 'Owner-A' }), [
+        {
+          provider: 'honcho',
+          text: 'Lives in Berlin.',
+          source: 'honcho:msg_1',
+          at: '2025-01-02T00:00:00Z',
+        },
+      ]);
+      assert.equal(requests[0].url, '/v3/workspaces/synthetic-workspace/peers/nod-owner-a/search');
+      assert.equal(requests[0].authorization, 'Bearer synthetic-key');
+      assert.deepEqual(JSON.parse(requests[0].body), { query: 'Where do I live?', limit: 10 });
+      await provider.retain({ text: 'Lives in Berlin.', at: null }, { ownerId: 'Owner-A' });
+      assert.equal(
+        requests[1].url,
+        '/v3/workspaces/synthetic-workspace/sessions/nod-memory/messages',
+      );
+      assert.deepEqual(JSON.parse(requests[1].body), {
+        messages: [{ content: 'Lives in Berlin.', peer_id: 'nod-owner-a' }],
+      });
+      assert.equal(await provider.health(), true);
+      assert.equal(requests[2].method, 'GET');
+      assert.equal(requests[2].url, '/v3/workspaces/synthetic-workspace');
+    },
+  );
+  await withFakeServer(
+    () => ({ status: 401, body: { detail: 'Synthetic rejection.' } }),
+    async (url) => {
+      const provider = createHonchoMemory({
+        url,
+        apiKey: 'synthetic-key',
+        workspace: 'synthetic-workspace',
+        session: 'nod-memory',
+      });
+      assert.equal(await provider.health(), false);
+      await assert.rejects(() => provider.recall('query', { ownerId: 'owner-a' }), /status 401/);
+    },
+  );
+});

@@ -204,6 +204,9 @@ import { createProcedureCurator } from './procedure-curator.ts';
 import { createScheduleIdeas } from './schedule-ideas.ts';
 import { createMemoryService, importMemoryFile } from './memory.ts';
 import { createMemoryRecall } from './memory-recall.ts';
+import { createExternalMemory, externalMemorySettings } from './external-memory.ts';
+import { createHindsightMemory } from '../providers/hindsight/index.ts';
+import { createHonchoMemory } from '../providers/honcho/index.ts';
 import { createLearnedSkills } from './learned-skills.ts';
 import { automaticSpeechVoice, createSpeech } from './speech.ts';
 import {
@@ -1021,11 +1024,17 @@ async function initializeApplication(
           }
         : undefined,
   });
+  const external = externalMemorySettings(process.env);
+  const externalMemory = createExternalMemory([
+    ...(external.hindsight ? [createHindsightMemory(external.hindsight)] : []),
+    ...(external.honcho ? [createHonchoMemory(external.honcho)] : []),
+  ]);
   const memoryRecall = createMemoryRecall({
     pool,
     ownerId,
     memory,
     curator: adapters.recallCurator ? ledger.curator(adapters.recallCurator) : curator,
+    external: externalMemory,
   });
   const writingStyle = createWritingStyleLearning({ memory, curator });
   let channels: Awaited<ReturnType<typeof createChannels>> | undefined;
@@ -1058,6 +1067,7 @@ async function initializeApplication(
     memory,
     curator,
     analytics: captureAnalytics,
+    externalMemory,
   });
   const builtInSkillNames = [...skillLibrary.catalog.map((skill) => skill.name), ...coreSkills];
   const learnedSkills = createLearnedSkills({
