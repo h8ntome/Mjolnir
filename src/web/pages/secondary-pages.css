@@ -196,7 +196,7 @@
 .statement-value {
   padding: 0;
   border: 0;
-  border-bottom: 2px dotted var(--brand-pink);
+  border-bottom: 2px dotted var(--brand);
   background: none;
   color: var(--foreground);
   font: inherit;

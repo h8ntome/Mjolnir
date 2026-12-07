@@ -33,11 +33,18 @@
 .ob-welcome-mark {
   flex: none;
   color: var(--foreground);
+  border-radius: 24%;
+  animation: ob-welcome-mark 800ms var(--ease-travel, ease-out) 2;
 }
 
-.ob-welcome-mark > circle,
-.ob-welcome-mark > .ob-glyph-orbit {
-  animation-iteration-count: 2;
+@keyframes ob-welcome-mark {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-10px);
+  }
 }
 
 .ob-welcome-copy {
@@ -145,7 +152,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ob-welcome-point,
-  .ob-welcome-usage {
+  .ob-welcome-usage,
+  .ob-welcome-mark {
     animation: none;
   }
 }

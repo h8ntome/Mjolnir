@@ -1,7 +1,6 @@
 import { useEffect, type CSSProperties } from 'react';
 import { DataSharing } from '../../../components/data-sharing';
 import { LockKeyhole, MousePointerClick, ShieldCheck, Sparkles } from '../../../components/icons';
-import { NodGlyph } from '../../../components/motion';
 import { Button } from '../../../components/ui';
 import { appPages } from '../../../../shared/app-links';
 import { desktopRuntimeAvailable } from '../../../lib/desktop';
@@ -13,7 +12,7 @@ function differentiators(local: boolean) {
     {
       icon: MousePointerClick,
       title: 'Gets tasks done',
-      text: 'Nod uses your apps and its own browser to complete tasks.',
+      text: 'Mjolnir uses your apps and its own browser to complete tasks.',
     },
     {
       icon: Sparkles,
@@ -23,12 +22,12 @@ function differentiators(local: boolean) {
     {
       icon: LockKeyhole,
       title: `Runs on your ${local ? 'computer' : 'server'}`,
-      text: 'Nod works in a private workspace. Sign in with your AI provider or use your own key.',
+      text: 'Mjolnir works in a private workspace. Sign in with your AI provider or use your own key.',
     },
     {
       icon: ShieldCheck,
       title: 'Keeps you in control',
-      text: 'Nod asks you before taking potentially dangerous actions.',
+      text: 'Mjolnir asks you before taking potentially dangerous actions.',
     },
   ];
 }
@@ -56,9 +55,9 @@ export function Welcome({
   return (
     <section className="ob-step ob-welcome">
       <div className="ob-welcome-content">
-        <h1 className="ob-welcome-wordmark" aria-label="Nod">
-          <NodGlyph size={48} mode="bounce" className="ob-welcome-mark" />
-          <span aria-hidden="true">Nod</span>
+        <h1 className="ob-welcome-wordmark" aria-label="Mjolnir">
+          <img className="ob-welcome-mark" src="/mjolnir-logo.png" alt="" width={48} height={48} />
+          <span aria-hidden="true">Mjolnir</span>
         </h1>
         <p className="ob-welcome-copy">An assistant that takes work off your plate.</p>
         <ul className="ob-welcome-points">
@@ -95,7 +94,7 @@ export function Welcome({
 export function WelcomeNote() {
   return (
     <p className="ob-welcome-note">
-      This is a preview version of Nod, developed by n8n
+      This is a preview version of Mjolnir, a fork of Nod developed by n8n
       <br />
       <a className="ob-link" href={legalLinks.terms} target="_blank" rel="noreferrer">
         Terms of Use

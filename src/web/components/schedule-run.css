@@ -101,7 +101,7 @@
   background: var(--error-soft);
 }
 [data-state='ran'] > .schedule-run-mark {
-  background: var(--brand-pink);
+  background: var(--brand);
 }
 [data-state='next'] > .schedule-run-mark {
   border: 2px solid var(--border);

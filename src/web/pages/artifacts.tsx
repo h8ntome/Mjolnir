@@ -362,7 +362,7 @@ export function Artifacts() {
                 </span>
                 <h2 id="artifacts-empty-title">No artifacts yet</h2>
                 <p>
-                  Every file Nod shares is kept here, with every version: pages, documents,
+                  Every file Mjolnir shares is kept here, with every version: pages, documents,
                   presentations, spreadsheets and images.
                 </p>
               </section>

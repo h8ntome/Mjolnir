@@ -14,7 +14,7 @@ function MoreNodsMark({ className }: { className?: string }) {
       <svg viewBox="0 0 38 26" fill="none">
         <g className="team-bots-mark-back">
           <circle cx="24.5" cy="15" r="7.5" stroke="currentColor" strokeWidth="2.8" />
-          <circle cx="31.5" cy="7.5" r="2.8" fill="var(--brand-pink)" />
+          <circle cx="31.5" cy="7.5" r="2.8" fill="var(--brand)" />
         </g>
         <g className="team-bots-mark-front">
           <circle cx="13" cy="15" r="10.2" fill="var(--team-bots-mark-bg, var(--surface))" />
@@ -23,7 +23,7 @@ function MoreNodsMark({ className }: { className?: string }) {
             cx="20"
             cy="7.5"
             r="3"
-            fill="var(--brand-pink)"
+            fill="var(--brand)"
             stroke="var(--team-bots-mark-bg, var(--surface))"
             strokeWidth="1.75"
             paintOrder="stroke"

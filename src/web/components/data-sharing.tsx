@@ -59,11 +59,11 @@ export function DataSharing({
     <Dialog>
       <DialogTrigger asChild>
         <button type="button" className={className}>
-          How Nod uses your data
+          How Mjolnir uses your data
         </button>
       </DialogTrigger>
       <DialogContent className="data-sharing">
-        <DialogTitle>How Nod uses your data</DialogTitle>
+        <DialogTitle>How Mjolnir uses your data</DialogTitle>
         <DialogDescription>
           These switches control usage data and conversation traces. Connected services receive the
           data they need to do your work.
@@ -83,8 +83,8 @@ export function DataSharing({
             <Item icon={MessageSquareText} title="Conversation traces" state={state(traces)}>
               Off by default for new owners. With n8n&apos;s default trace service, the Nod team can
               review conversations and app results. A custom trace service sends them to its
-              operator. Nod removes personal details it recognizes. Traces can still identify you.
-              Traces include a stable analytics ID whenever trace sharing is on, even if usage
+              operator. Mjolnir removes personal details it recognizes. Traces can still identify
+              you. Traces include a stable analytics ID whenever trace sharing is on, even if usage
               sharing is off. It links traces across conversations. It can also link them to stored
               usage data, About you choices, and an email you gave with consent to updates.
               n8n&apos;s default service keeps them for 14 days and never uses them to train AI
@@ -92,14 +92,15 @@ export function DataSharing({
             </Item>
           )}
           <Item icon={Globe2} title="Your models and connected apps">
-            Your model services receive your conversation and what Nod reads. By default, managed
-            app calls pass through n8n&apos;s connection service and Composio, including email
-            content.
+            Your model services receive your conversation and what Mjolnir reads. By default,
+            managed app calls pass through n8n&apos;s connection service and Composio, including
+            email content.
           </Item>
           <Item icon={LockKeyhole} title="Saved passwords and cards">
-            Encrypted in Vault on your Nod computer or server. Nod fills secret values on websites
-            for sign-ins and payments you allow. Tools that fill saved values do not return them to
-            the model. Private content visible in screenshots can still reach your model services.
+            Encrypted in Vault on your Mjolnir computer or server. Mjolnir fills secret values on
+            websites for sign-ins and payments you allow. Tools that fill saved values do not return
+            them to the model. Private content visible in screenshots can still reach your model
+            services.
           </Item>
         </ul>
         <p>

@@ -34,7 +34,7 @@
   width: 16px;
   height: 2px;
   border-radius: var(--radius-full);
-  background: var(--brand-pink);
+  background: var(--brand);
   opacity: 0.35;
 }
 .app-connect-route[data-pending] > span {

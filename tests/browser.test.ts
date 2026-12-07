@@ -10128,7 +10128,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await tick();
         assert.equal(Number.parseFloat(tooltip.style.left), first + 120);
         let clicked = 0;
-        await render(h(Button, { disabled: true, title: 'A spending limit pauses control', onClick() { clicked++; } }, 'Return to Nod'));
+        await render(h(Button, { disabled: true, title: 'A spending limit pauses control', onClick() { clicked++; } }, 'Return to Mjolnir'));
         const button = document.querySelector('button');
         assert.equal(button.disabled, true);
         const target = document.querySelector('[data-tooltip-trigger]');

@@ -4013,7 +4013,7 @@ test('repeated input, sign-in and action review failures stop while source text 
     ['apps', 'The selected account changed.'],
     [
       'sign_in',
-      'Nod could not confirm it was still on the page and control it checked, so nothing was done.',
+      'Mjolnir could not confirm it was still on the page and control it checked, so nothing was done.',
     ],
     ['nod', 'The action review model is unavailable. Synthetic provider failure.'],
     ['apps', 'Nod could not write an accurate confirmation for this action, so it did not run.'],

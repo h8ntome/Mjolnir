@@ -262,7 +262,7 @@
   max-width: calc(100vw - 24px);
   padding: 18px;
   border: 1px solid var(--hint-border);
-  border-left: 3px solid var(--brand-pink);
+  border-left: 3px solid var(--brand);
   border-radius: 14px;
   padding-left: 16px;
   color: var(--foreground);
