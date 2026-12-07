@@ -17,6 +17,7 @@ export interface AccountSettings {
   traces: boolean;
   teamBotsNotified: boolean;
   teamBotsDismissed: boolean;
+  displayName?: string | null;
 }
 
 export interface SessionResponse {

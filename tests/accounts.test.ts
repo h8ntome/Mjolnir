@@ -14,6 +14,7 @@ import type { AccountStore } from '../src/server/account-store.ts';
 import type { AccountSettings } from '../src/shared/account.ts';
 import { createAccountSession } from '../src/server/account.ts';
 import { registerLocalAccess } from '../src/server/access.ts';
+import { registerFirstRun } from '../src/server/first-run.ts';
 import { randomUUID, randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { createKeychainKeyStore } from '../src/providers/keychain/key-store.ts';
@@ -10110,4 +10111,57 @@ test('startup facts keep only structured bounded codes and do not call getters o
     startupErrorFacts({ code: 'synthetic-private-code', status: 600 }).httpStatus,
     undefined,
   );
+});
+
+describe('first-run setup', () => {
+  function fixture(state: { claimed: boolean; used: boolean }) {
+    const pool = {
+      async query(sql: string) {
+        if (sql.startsWith('SELECT NOT'))
+          return { rows: [{ available: !state.claimed && !state.used }] };
+        if (state.claimed) return { rowCount: 0, rows: [] };
+        state.claimed = true;
+        return { rowCount: 1, rows: [] };
+      },
+    } as unknown as pg.Pool;
+    const app = Fastify();
+    registerFirstRun(app, {
+      pool,
+      ownerId: 'local-owner',
+      port: 4399,
+      key: 'k'.repeat(43),
+      secureCookie: false,
+    });
+    return app;
+  }
+
+  test('a fresh instance offers setup and the claim issues the access cookie once', async (t) => {
+    const state = { claimed: false, used: false };
+    const app = fixture(state);
+    t.after(() => app.close());
+    const status = await app.inject({ method: 'GET', url: '/api/first-run' });
+    assert.deepEqual(status.json(), { available: true });
+    const claim = await app.inject({
+      method: 'POST',
+      url: '/api/first-run',
+      payload: { name: 'Hadi' },
+    });
+    assert.equal(claim.statusCode, 204);
+    assert.match(String(claim.headers['set-cookie']), /^nod-access-4399=k{43};/);
+    const again = await app.inject({ method: 'POST', url: '/api/first-run', payload: {} });
+    assert.equal(again.statusCode, 409);
+    assert.equal(again.headers['set-cookie'], undefined);
+    const after = await app.inject({ method: 'GET', url: '/api/first-run' });
+    assert.deepEqual(after.json(), { available: false });
+  });
+
+  test('an instance with conversations refuses setup', async (t) => {
+    const app = fixture({ claimed: false, used: true });
+    t.after(() => app.close());
+    const status = await app.inject({ method: 'GET', url: '/api/first-run' });
+    assert.deepEqual(status.json(), { available: false });
+    const claim = await app.inject({ method: 'POST', url: '/api/first-run', payload: {} });
+    assert.equal(claim.statusCode, 409);
+    assert.equal(claim.headers['set-cookie'], undefined);
+  });
 });

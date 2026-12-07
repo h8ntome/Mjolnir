@@ -34,7 +34,7 @@ export function createAccountStore(
          team_bots_notified=COALESCE($6,account_settings.team_bots_notified),
          team_bots_dismissed=COALESCE($7,account_settings.team_bots_dismissed),
          updated_at=now()
-       RETURNING theme,onboarding_completed AS "onboardingCompleted",usage_data AS "usageData",traces,team_bots_notified AS "teamBotsNotified",team_bots_dismissed AS "teamBotsDismissed"`,
+       RETURNING theme,onboarding_completed AS "onboardingCompleted",usage_data AS "usageData",traces,team_bots_notified AS "teamBotsNotified",team_bots_dismissed AS "teamBotsDismissed",display_name AS "displayName"`,
       [
         ownerId,
         input.theme ?? null,
@@ -58,6 +58,7 @@ export function createAccountStore(
       ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS usage_data boolean NOT NULL DEFAULT false;
       ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS usage_data_revision bigint NOT NULL DEFAULT 0;
       ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS traces boolean NOT NULL DEFAULT false;
+      ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS display_name text;
       ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS seen_surveys text[] NOT NULL DEFAULT '{}';
       ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS team_bots_notified boolean NOT NULL DEFAULT false;
       ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS team_bots_dismissed boolean NOT NULL DEFAULT false`);
@@ -97,7 +98,7 @@ export function createAccountStore(
     },
     async read(ownerId) {
       const result = await database.query<AccountSettings>(
-        `SELECT theme, onboarding_completed AS "onboardingCompleted", usage_data AS "usageData",traces,team_bots_notified AS "teamBotsNotified",team_bots_dismissed AS "teamBotsDismissed"
+        `SELECT theme, onboarding_completed AS "onboardingCompleted", usage_data AS "usageData",traces,team_bots_notified AS "teamBotsNotified",team_bots_dismissed AS "teamBotsDismissed",display_name AS "displayName"
          FROM account_settings WHERE owner_id=$1`,
         [ownerId],
       );

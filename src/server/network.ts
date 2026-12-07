@@ -30,13 +30,15 @@ export function serverNetwork(environment: Record<string, string | undefined>) {
     throw new Error(
       'NOD_AUTH_TOKEN must contain at least 43 letters, digits, underscores or hyphens.',
     );
-  if (!desktop && (!local.has(host) || !local.has(url.hostname)) && !authToken)
+  const firstRunSetup = environment.NOD_ALLOW_FIRST_RUN_SETUP !== 'false';
+  if (!desktop && (!local.has(host) || !local.has(url.hostname)) && !authToken && !firstRunSetup)
     throw new Error('Set NOD_AUTH_TOKEN before making Nod available beyond localhost.');
   return {
     port,
     host,
     publicOrigin: url.origin,
     authToken,
+    firstRunSetup,
     accessOrigin: environment.NOD_PUBLIC_URL !== undefined ? url.origin : undefined,
   };
 }

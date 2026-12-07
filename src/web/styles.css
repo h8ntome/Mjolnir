@@ -2246,6 +2246,12 @@ input[type='range']:disabled {
   margin-bottom: 12px;
 }
 
+.first-run-logo {
+  margin-bottom: 12px;
+  border-radius: 22px;
+  box-shadow: var(--shadow-sm);
+}
+
 .server-access-header h1 {
   color: var(--foreground);
   font-size: var(--text-title);

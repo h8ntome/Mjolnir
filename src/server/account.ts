@@ -145,7 +145,7 @@ export function createAccountSession(options: {
       const seenSurveys = surveys ? await options.accounts.seenSurveys(owner) : [];
       if (accountVersion !== version || pending) continue;
       return {
-        user,
+        user: account.displayName ? { ...user, name: account.displayName } : user,
         settings: {
           theme: account.theme,
           onboardingCompleted: account.onboardingCompleted,

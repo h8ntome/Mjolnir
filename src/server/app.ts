@@ -26,6 +26,7 @@ import {
   configuration,
   dataRoot,
   desktopAccess,
+  firstRunSetup,
   ownerId,
   port,
 } from './config.ts';
@@ -57,6 +58,7 @@ import { VaultError } from './vault.ts';
 import { loopbackHost } from '../shared/loopback.ts';
 import { isMessageReaction } from '../shared/emoji.ts';
 import { accessKey, registerLocalAccess } from './access.ts';
+import { registerFirstRun } from './first-run.ts';
 import { logFailure, withFailureLog, type FailureLogSink } from './failure-log.ts';
 import { fileBytes } from '../shared/files.ts';
 import { BrowserActionError, type BrowserViewFrame, type Computer } from '../ports/computer.ts';
@@ -424,17 +426,22 @@ export async function createApp(dependencies: AppDependencies = {}) {
   app.addHook('preClose', async () => {
     for (const stream of streams) stream.end();
   });
+  const accessSecret = authToken ?? (await accessKey(dataRoot));
   registerLocalAccess(
     app,
     port,
     desktopAccess
       ? { key: desktopAccess.token, desktop: true }
-      : {
-          key: authToken ?? (await accessKey(dataRoot)),
-          origin: accessOrigin,
-          bearer: authToken !== undefined,
-        },
+      : { key: accessSecret, origin: accessOrigin, bearer: authToken !== undefined },
   );
+  if (!desktopAccess && authToken === undefined && firstRunSetup)
+    registerFirstRun(app, {
+      pool,
+      ownerId,
+      port,
+      key: accessSecret,
+      secureCookie: accessOrigin !== undefined && new URL(accessOrigin).protocol === 'https:',
+    });
   app.addHook('preValidation', async (request) => {
     validateRequestText([request.body, request.query, request.params]);
   });

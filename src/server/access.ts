@@ -132,7 +132,8 @@ export function registerLocalAccess(
       connectionBridge ||
       (!desktop &&
         ((request.method === 'POST' && path === '/api/access') ||
-          (request.method === 'GET' && path === '/api/privacy')));
+          (request.method === 'GET' && path === '/api/privacy') ||
+          (path === '/api/first-run' && ['GET', 'POST'].includes(request.method))));
     if (
       !open &&
       (path === '/api' ||
