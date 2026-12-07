@@ -19,7 +19,12 @@ function FirstRunSetup({ onConnected }: { onConnected(): Promise<boolean> }) {
         method: 'POST',
         body: JSON.stringify(name.trim() ? { name: name.trim() } : {}),
       });
-      if (!(await onConnected())) throw new Error('The server session could not be opened.');
+      let connected = await onConnected();
+      if (!connected) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        connected = await onConnected();
+      }
+      if (!connected) throw new Error('The server session could not be opened.');
     } catch (cause) {
       setError(
         cause instanceof ApiError && cause.status === 409
