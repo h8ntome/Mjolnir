@@ -33,6 +33,7 @@ const accountUpdate = z
     traces: z.boolean().optional(),
     teamBotsNotified: z.literal(true).optional(),
     teamBotsDismissed: z.literal(true).optional(),
+    permissionMode: z.enum(['manual', 'smart', 'off']).optional(),
   })
   .strict();
 
@@ -154,6 +155,7 @@ export function createAccountSession(options: {
           traces: account.traces,
           teamBotsNotified: account.teamBotsNotified,
           teamBotsDismissed: account.teamBotsDismissed,
+          permissionMode: account.permissionMode,
         },
         capabilities: {
           developer: Boolean(options.developerIds?.has(owner)),

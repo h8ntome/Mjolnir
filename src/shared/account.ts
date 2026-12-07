@@ -3,6 +3,8 @@ import type { AnalyticsConfiguration } from './analytics';
 
 export type AccountTheme = 'system' | 'light' | 'dark';
 
+export type PermissionMode = 'manual' | 'smart' | 'off';
+
 export interface AccountUser {
   id: string;
   name: string;
@@ -17,6 +19,7 @@ export interface AccountSettings {
   traces: boolean;
   teamBotsNotified: boolean;
   teamBotsDismissed: boolean;
+  permissionMode: PermissionMode;
   displayName?: string | null;
 }
 
@@ -39,6 +42,7 @@ export interface AccountUpdate {
   traces?: boolean;
   teamBotsNotified?: true;
   teamBotsDismissed?: true;
+  permissionMode?: PermissionMode;
 }
 
 export type AccountPreferences = Preferences;

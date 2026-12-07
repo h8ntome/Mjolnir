@@ -571,6 +571,7 @@ function AuthenticatedApp({
     traces: session.capabilities.traces ? session.settings!.traces : undefined,
     teamBotsNotified: session.settings!.teamBotsNotified,
     teamBotsDismissed: session.settings!.teamBotsDismissed,
+    permissionMode: session.settings!.permissionMode ?? 'manual',
     saving,
     onSettings: openSettings,
     onTheme: (theme) => onAccountUpdate({ theme }),
@@ -578,6 +579,7 @@ function AuthenticatedApp({
     onTraces: (traces) => onAccountUpdate({ traces }),
     onTeamBotsNotify: () => onAccountUpdate({ teamBotsNotified: true }),
     onTeamBotsDismiss: () => onAccountUpdate({ teamBotsDismissed: true }),
+    onPermissionMode: (mode) => onAccountUpdate({ permissionMode: mode }),
   };
   const allowed = path !== '/browser' || session.capabilities.developer;
   const payment = /^\/payments\/([^/]+)\/?$/.exec(path);

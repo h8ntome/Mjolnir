@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Ellipsis } from './icons';
 import type { AccountControls, AccountTab } from './account-menu';
+import type { PermissionMode } from '../../shared/account';
 import {
   Button,
   Dialog,
@@ -514,6 +515,32 @@ export function AccountSettings({
                         </p>
                       </section>
                     )}
+                    <section className="account-region">
+                      <div className="account-preference-row">
+                        <span>Permission mode</span>
+                        <select
+                          value={account.permissionMode}
+                          disabled={account.saving}
+                          aria-label="Permission mode"
+                          onChange={(event) => {
+                            const mode = event.target.value as PermissionMode;
+                            setPrivacyError('');
+                            void account.onPermissionMode(mode).catch((cause) => {
+                              if (active.current) setPrivacyError(errorMessage(cause));
+                            });
+                          }}
+                        >
+                          <option value="manual">Manual: ask before actions</option>
+                          <option value="smart">Smart: ask only when needed</option>
+                          <option value="off">Off: no prompts</option>
+                        </select>
+                      </div>
+                      <p className="field-hint">
+                        How much Mjolnir checks with you before acting. Manual asks for most
+                        actions. Smart runs internal work automatically and asks for everything
+                        else. Off never asks.
+                      </p>
+                    </section>
                     <LocalFilesSettings />
                     {desktopRuntimeAvailable() && (
                       <section className="account-region">

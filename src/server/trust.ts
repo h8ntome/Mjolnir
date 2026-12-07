@@ -23,6 +23,7 @@ import {
 } from './owner-instructions.ts';
 
 import { createTrustReview } from './trust-review.ts';
+import { autoRunInSmart, permissionMode } from './permission-modes.ts';
 
 export type TrustReason = 'background' | 'schedule' | 'unrequested' | 'rule';
 
@@ -146,6 +147,9 @@ export function createTrust(options: {
           : {}),
       },
     };
+    const mode = await permissionMode(pool);
+    if (mode === 'off' || (mode === 'smart' && autoRunInSmart(action)))
+      return { confirm: false, basis: { kind: 'approved' }, ...revision };
     const { words } = captured;
     let previousEvidence = change?.evidence;
     let replacementNeedsApproval = false;

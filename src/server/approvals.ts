@@ -3,6 +3,7 @@ import { toUSVString } from 'node:util';
 import type { PoolClient } from 'pg';
 import { pool } from './db.ts';
 import { ownerId } from './config.ts';
+import { autoRunInSmart, permissionMode } from './permission-modes.ts';
 import { refresh } from './events.ts';
 import {
   abortTurns,
@@ -406,7 +407,11 @@ export async function createApprovals(
     const loose = ignored.length > 0;
     let details = options.details ? JSON.stringify(options.details) : undefined;
     turn = { ...turn };
-    const allowed = options.allowed === true;
+    let allowed = options.allowed === true;
+    if (!allowed) {
+      const mode = await permissionMode(pool);
+      if (mode === 'off' || (mode === 'smart' && autoRunInSmart(action))) allowed = true;
+    }
     let needsConfirmation = !allowed;
     let renewal: { id: string; key: string; messageId: string } | undefined;
     let checkedRepeat: typeof renewal;

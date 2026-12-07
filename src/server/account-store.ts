@@ -33,8 +33,9 @@ export function createAccountStore(
          traces=COALESCE($5,account_settings.traces),
          team_bots_notified=COALESCE($6,account_settings.team_bots_notified),
          team_bots_dismissed=COALESCE($7,account_settings.team_bots_dismissed),
+         permission_mode=COALESCE($8,account_settings.permission_mode),
          updated_at=now()
-       RETURNING theme,onboarding_completed AS "onboardingCompleted",usage_data AS "usageData",traces,team_bots_notified AS "teamBotsNotified",team_bots_dismissed AS "teamBotsDismissed",display_name AS "displayName"`,
+       RETURNING theme,onboarding_completed AS "onboardingCompleted",usage_data AS "usageData",traces,team_bots_notified AS "teamBotsNotified",team_bots_dismissed AS "teamBotsDismissed",display_name AS "displayName",permission_mode AS "permissionMode"`,
       [
         ownerId,
         input.theme ?? null,
@@ -43,6 +44,7 @@ export function createAccountStore(
         input.traces ?? null,
         input.teamBotsNotified ?? null,
         input.teamBotsDismissed ?? null,
+        input.permissionMode ?? null,
       ],
     );
     return result.rows[0];
@@ -61,7 +63,8 @@ export function createAccountStore(
       ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS display_name text;
       ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS seen_surveys text[] NOT NULL DEFAULT '{}';
       ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS team_bots_notified boolean NOT NULL DEFAULT false;
-      ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS team_bots_dismissed boolean NOT NULL DEFAULT false`);
+      ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS team_bots_dismissed boolean NOT NULL DEFAULT false;
+      ALTER TABLE account_settings ADD COLUMN IF NOT EXISTS permission_mode text NOT NULL DEFAULT 'manual' CHECK (permission_mode IN ('manual','smart','off'))`);
     },
     async seenSurveys(ownerId) {
       const result = await database.query<{ seen: string[] }>(
@@ -98,7 +101,7 @@ export function createAccountStore(
     },
     async read(ownerId) {
       const result = await database.query<AccountSettings>(
-        `SELECT theme, onboarding_completed AS "onboardingCompleted", usage_data AS "usageData",traces,team_bots_notified AS "teamBotsNotified",team_bots_dismissed AS "teamBotsDismissed",display_name AS "displayName"
+        `SELECT theme, onboarding_completed AS "onboardingCompleted", usage_data AS "usageData",traces,team_bots_notified AS "teamBotsNotified",team_bots_dismissed AS "teamBotsDismissed",display_name AS "displayName",permission_mode AS "permissionMode"
          FROM account_settings WHERE owner_id=$1`,
         [ownerId],
       );
@@ -110,6 +113,7 @@ export function createAccountStore(
           traces: false,
           teamBotsNotified: false,
           teamBotsDismissed: false,
+          permissionMode: 'manual',
         }
       );
     },

@@ -2048,6 +2048,7 @@ describe('account routes', () => {
       traces: false,
       teamBotsNotified: false,
       teamBotsDismissed: false,
+      permissionMode: 'manual',
     };
     let usageRevision = 0;
     const calls = { writes: 0, started: 0 };
@@ -2079,6 +2080,7 @@ describe('account routes', () => {
           traces: input.traces ?? saved.traces,
           teamBotsNotified: input.teamBotsNotified ?? saved.teamBotsNotified,
           teamBotsDismissed: input.teamBotsDismissed ?? saved.teamBotsDismissed,
+          permissionMode: input.permissionMode ?? saved.permissionMode,
         };
         return {
           ...record,
