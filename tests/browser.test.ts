@@ -1370,7 +1370,7 @@ test('a browser that will not close is killed with its process groups so the nex
   }
 });
 
-test('a browser that stops answering is restarted once running steps finish, and never while a session is held', async () => {
+test('a browser that stops answering is restarted once running steps finish, never while a session is held, and not twice in a row', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'nod-browser-restart-'));
   const fixture = stagedLoginBrowser();
   const profile = join(directory, 'runtime', 'profiles', 'owner');
@@ -1418,6 +1418,13 @@ test('a browser that stops answering is restarted once running steps finish, and
     await mkdir(profile, { recursive: true });
     await browser();
     await open('chat');
+    await computer.hold('chat', true);
+    hung = true;
+    await assert.rejects(open('task'), RuntimeTimeLimitError);
+    assert.equal(running(), true);
+    hung = false;
+    await computer.hold('chat', false);
+    await open('chat');
     slow = true;
     const reading = computer.act('chat', { action: 'snapshot' });
     await reached.promise;
@@ -1433,7 +1440,6 @@ test('a browser that stops answering is restarted once running steps finish, and
     slow = false;
     await browser();
     assert.equal((await open('chat')).url, 'https://1.1.1.1/login');
-    await computer.hold('chat', true);
     hung = true;
     await assert.rejects(open('task'), RuntimeTimeLimitError);
     assert.equal(running(), true);

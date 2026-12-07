@@ -3741,7 +3741,7 @@ test('Linux guests run under QEMU for the host architecture with only the read-o
 
 test('Mac startup repairs existing guests before Docker, turns on low-memory swap, and refuses failed or stopped protection', async (t) => {
   const { guestSwap, protectGuest } = await import('../runtime/guest-config.mjs');
-  for (const outcome of ['ready', 'failed', 'aborted', 'swap-failed', 'high-memory']) {
+  for (const outcome of ['ready', 'no-module', 'failed', 'aborted', 'swap-failed', 'high-memory']) {
     await t.test(outcome, async () => {
       const root = await mkdtemp(join(tmpdir(), 'nod-guest-start-'));
       t.after(() => rm(root, { recursive: true, force: true }));
@@ -3793,9 +3793,9 @@ test('Mac startup repairs existing guests before Docker, turns on low-memory swa
                 details: 'Synthetic parser error',
               });
           }
-          return '';
+          return outcome === 'no-module' && options.input === guestSwap ? 'zram-missing\n' : '';
         },
-        finishRuntime: async () => calls.push('database'),
+        finishRuntime: async ({ swap }) => calls.push(swap ? 'database-swap' : 'database'),
       });
       const options = {
         dataRoot,
@@ -3803,15 +3803,18 @@ test('Mac startup repairs existing guests before Docker, turns on low-memory swa
         preserveRuntimeCache: true,
         signal: signal.signal,
       };
-      if (outcome === 'ready' || outcome === 'high-memory') {
+      if (outcome === 'ready' || outcome === 'no-module' || outcome === 'high-memory') {
         await prepare(options, () => calls.push('starting'));
-        assert.deepEqual(inputs, outcome === 'ready' ? [protectGuest, guestSwap] : [protectGuest]);
+        assert.deepEqual(
+          inputs,
+          outcome === 'high-memory' ? [protectGuest] : [protectGuest, guestSwap],
+        );
         assert.deepEqual(calls, [
           'starting',
           'start',
           ...inputs.map(() => 'shell'),
           'info',
-          'database',
+          outcome === 'ready' ? 'database-swap' : 'database',
         ]);
       } else {
         await assert.rejects(
@@ -5384,6 +5387,7 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
         runGuest: async () => {},
         signal: signal.signal,
         status() {},
+        swap: outcome === 'low-memory',
         memoryBytes:
           outcome === 'low-memory' || outcome === 'move-failed' ? 8 * 1024 ** 3 : 16 * 1024 ** 3,
         prepareImage: async (name) => {

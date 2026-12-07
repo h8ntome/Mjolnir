@@ -130,8 +130,9 @@ systemctl enable --now nod-docker.service
 
 export const guestSwap = `#!/bin/bash
 set -euo pipefail
-sysctl -qw vm.swappiness=100
 if grep -q '^/dev/zram0 ' /proc/swaps; then exit 0; fi
+if ! modinfo zram >/dev/null 2>&1; then echo zram-missing; exit 0; fi
+sysctl -qw vm.swappiness=100
 modprobe zram
 if [ "$(cat /sys/block/zram0/disksize)" = 0 ]; then
   echo zstd > /sys/block/zram0/comp_algorithm

@@ -411,9 +411,12 @@ async function prepare(options, onComputerStart, progress = {}) {
       { code: 'NOD_COMPUTER_PROTECTION_FAILED', details: error.details || error.stack },
     );
   }
+  let swap = false;
   if (lowMemory)
     try {
-      await runLima(['shell', vm, 'sudo', 'bash', '-s'], { input: guestSwap });
+      swap = !(await runLima(['shell', vm, 'sudo', 'bash', '-s'], { input: guestSwap })).includes(
+        'zram-missing',
+      );
     } catch (error) {
       signal?.throwIfAborted();
       throw Object.assign(
@@ -474,6 +477,7 @@ async function prepare(options, onComputerStart, progress = {}) {
     database: options.database,
     onMoved: options.onMoved,
     runtimeReady: runtimeAssets.done,
+    swap,
   });
 }
 
@@ -786,6 +790,7 @@ export async function finishRuntime({
   onMoved,
   runtimeReady,
   memoryBytes = totalmem(),
+  swap = false,
 }) {
   const lowMemory = memoryBytes <= 8 * 1024 ** 3;
   status('starting', 'Preparing secure storage and tools…', 'storage');
@@ -933,8 +938,8 @@ exec "$docker" "$@"
       '--pids-limit',
       '768',
       '--memory',
-      lowMemory ? '1536m' : '2g',
-      ...(lowMemory ? ['--memory-swap', '3g'] : []),
+      lowMemory ? (swap ? '1536m' : '1g') : '2g',
+      ...(lowMemory && swap ? ['--memory-swap', '3g'] : []),
       '--cpus',
       '2',
       '--shm-size',

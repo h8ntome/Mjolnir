@@ -279,6 +279,7 @@ export function createAgentBrowserComputer(options: {
     watch?: Awaited<ReturnType<typeof watchBrowser>>;
     socketDir?: string;
     restart?: Promise<boolean>;
+    restarted?: number;
   } = {};
   const screens = createScreenStore(runtimeRoot);
   const screenStatuses = new Map<string, ReturnType<NonNullable<Computer['screenStatus']>>>();
@@ -616,6 +617,8 @@ export function createAgentBrowserComputer(options: {
           await delay(250);
         }
         if (others().some((entry) => entry.injecting || holding(entry))) return false;
+        if (Date.now() - (owner.restarted ?? 0) < 600_000) return false;
+        owner.restarted = Date.now();
         owner.watch?.close();
         delete owner.cdpUrl;
         await killGroups([browser]);
