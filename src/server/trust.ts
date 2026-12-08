@@ -148,8 +148,26 @@ export function createTrust(options: {
       },
     };
     const mode = await permissionMode(pool);
-    if (mode === 'off' || (mode === 'smart' && autoRunInSmart(action)))
-      return { confirm: false, basis: { kind: 'approved' }, ...revision };
+    if (mode === 'off' || (mode === 'smart' && autoRunInSmart(action))) {
+      // Construct instructionChange for schedule/event actions even in bypass modes
+      const instructionChange = change
+        ? {
+            instructionChange: structuredClone({
+              before: change.before,
+              changes: change.changes,
+              after: change.after,
+              evidence: captured.evidence?.(undefined) ?? { messages: [] },
+              previousEvidence: change?.evidence,
+              ...(captured.task ? { task: captured.task } : {}),
+              ...(captured.chatRevision
+                ? { chat: { threadId: turn.threadId, id: captured.chatRevision } }
+                : {}),
+              rules: captured.words.userRules ?? '',
+            }),
+          }
+        : {};
+      return { confirm: false, basis: { kind: 'approved' }, ...revision, ...instructionChange };
+    }
     const { words } = captured;
     let previousEvidence = change?.evidence;
     let replacementNeedsApproval = false;
