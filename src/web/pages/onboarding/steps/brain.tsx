@@ -847,6 +847,10 @@ export function Brain({ arrived, onNext, onBack }: StepProps) {
         busy={c.locked}
         onNext={onNext}
         nextDisabled={!c.ready || c.models.busy || c.checking || c.signingIn}
+        onSkip={c.ready ? undefined : onNext}
+        summary={
+          c.ready ? undefined : 'No model connected yet — you can add one later in Settings.'
+        }
       />
     </section>
   );
