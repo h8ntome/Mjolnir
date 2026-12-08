@@ -26,3 +26,6 @@ COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 
 FROM browser
+
+ARG NOD_REVISION=unknown
+LABEL org.opencontainers.image.revision=$NOD_REVISION

@@ -28,4 +28,6 @@ ENV NOD_ENVIRONMENT=production
 ENV NOD_DATA_ROOT=/var/lib/nod
 ENV NOD_HOST=0.0.0.0
 EXPOSE 4310
+ARG NOD_REVISION=unknown
+LABEL org.opencontainers.image.revision=$NOD_REVISION
 CMD ["node", "--import", "tsx", "src/server/index.ts"]

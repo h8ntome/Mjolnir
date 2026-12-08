@@ -22,3 +22,6 @@ ENV PIPX_HOME=/home/node/.local/pipx
 ENV PIPX_BIN_DIR=/home/node/.local/bin
 ENV PATH=/opt/nod-artifacts/bin:/home/node/.local/bin:$PATH
 WORKDIR /workspace
+
+ARG NOD_REVISION=unknown
+LABEL org.opencontainers.image.revision=$NOD_REVISION
